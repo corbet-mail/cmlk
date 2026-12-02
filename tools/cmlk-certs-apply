@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Declares Stalwart's INTERNAL certificate object (the mail group): Stalwart 1.0 keeps its certificates in its database (registry objects
+x:Certificate), so this CronJob is the declaration of the second one. The public certificate (file /tls-imap/tls.crt) is never read
+for change, updated or deleted: this script only looks for the object whose certificate file is /tls-internal/tls.crt (a Secret of the internal CA
+with the SANs listed in CERT_SANS), creates it when missing and runs ReloadSettings and ReloadTlsCertificates after a change. Stalwart
+picks the certificate by SNI from the SANs. Idempotent; exit 1 on any error. Prints `certs: unchanged`, `certs: created` or `certs: reloaded`, never a secret."""
+import base64
+import json
+import os
+import ssl
+import sys
+import urllib.request
+
+URL = os.environ["STALWART_URL"].rstrip("/") + "/jmap/"
+CA = os.environ.get("STALWART_CA", "/ca/ca.crt")
+USING = ["urn:ietf:params:jmap:core", "urn:stalwart:jmap"]
+CRT, KEY = "/tls-internal/tls.crt", "/tls-internal/tls.key"
+WANT_SANS = {s.strip() for s in os.environ["CERT_SANS"].split(",") if s.strip()}  # comma separated DNS names the internal certificate must carry
+
+
+def call(admin, method, args):
+    body = json.dumps({"using": USING, "methodCalls": [[method, args, "0"]]}).encode()
+    req = urllib.request.Request(URL, data=body, method="POST", headers={
+        "Content-Type": "application/json", "Authorization": "Basic " + base64.b64encode(admin.encode()).decode()})
+    with urllib.request.urlopen(req, context=ssl.create_default_context(cafile=CA), timeout=30) as r:
+        name, result, _ = json.load(r)["methodResponses"][0]
+    if name == "error":
+        raise SystemExit(f"certs: {method} failed: {result.get('type')} {result.get('description', '')}")
+    return result
+
+
+def reload_settings(admin):
+    res = call(admin, "x:Action/set", {"create": {"r": {"@type": "ReloadSettings"}}})
+    if "r" not in (res.get("created") or {}):
+        raise SystemExit(f"certs: ReloadSettings refused: {(res.get('notCreated') or {}).get('r', {}).get('type')}")
+
+
+def reload_tls(admin):
+    # ReloadSettings alone leaves the running listeners on the old certificate set (found 2026-11-07: the SNI of the new object was not served until this action)
+    res = call(admin, "x:Action/set", {"create": {"t": {"@type": "ReloadTlsCertificates"}}})
+    if "t" not in (res.get("created") or {}):
+        raise SystemExit(f"certs: ReloadTlsCertificates refused: {(res.get('notCreated') or {}).get('t', {}).get('type')}")
+
+
+FRESH = 30 * 60  # a certificate file that changed in the last 30 minutes is a renewal this run (or the last one) has not told Stalwart about yet
+FILES = ["/tls-internal/tls.crt", "/tls-imap/tls.crt"]  # the two Secrets mounted into THIS job's pod (not Stalwart's), read only to date a renewal
+
+
+def renewed_recently():
+    import time
+    for f in FILES:
+        try:
+            nb = ssl.cert_time_to_seconds(ssl._ssl._test_decode_cert(f)["notBefore"])
+        except (OSError, KeyError, ValueError):
+            continue
+        if time.time() - nb < FRESH:
+            return f
+    return None
+
+
+def main():
+    admin = os.environ["STALWART_RECOVERY_ADMIN"]
+    if not admin:
+        raise SystemExit("certs: a credential is empty")
+    ids = call(admin, "x:Certificate/query", {})["ids"]
+    mine = None
+    if ids:
+        for c in call(admin, "x:Certificate/get", {"ids": ids})["list"]:
+            if (c.get("certificate") or {}).get("filePath") == CRT:
+                mine = c
+    if mine is None:
+        res = call(admin, "x:Certificate/set", {"create": {"internal": {
+            "certificate": {"@type": "File", "filePath": CRT}, "privateKey": {"@type": "File", "filePath": KEY}}}})
+        if "internal" not in (res.get("created") or {}):
+            err = (res.get("notCreated") or {}).get("internal", {})
+            raise SystemExit(f"certs: not created: {err.get('type')} {err.get('description', '')} {err.get('properties', '')}")
+        reload_settings(admin)
+        reload_tls(admin)
+        print("certs: created")
+        return
+    sans = set((mine.get("subjectAlternativeNames") or {}).keys())
+    fresh = renewed_recently()
+    if fresh:
+        # a renewal changes the files under the objects; the Secret volumes update in place, so no restart: tell the listeners to re-read them
+        reload_tls(admin)
+        print(f"certs: reloaded the TLS certificates (renewal of {fresh} in the last 30 minutes)")
+        return
+    if sans != WANT_SANS:
+        # the files changed under the object (a renewal with other names): re-read them
+        reload_settings(admin)
+        reload_tls(admin)
+        print(f"certs: reloaded (SANs were {sorted(sans)})")
+        return
+    print("certs: unchanged")
+
+
+if __name__ == "__main__":
+    main()
