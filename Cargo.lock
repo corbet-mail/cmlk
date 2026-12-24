@@ -38,7 +38,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "cmlk"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cmll",
  "serde_json",
@@ -47,7 +47,7 @@ dependencies = [
 [[package]]
 name = "cmll"
 version = "0.1.0"
-source = "git+https://git.corbet.ch/corbet-mail/cmll?rev=1d1e4c208f65a8bf1cee6b2ad1dfe7be7bd113e6#1d1e4c208f65a8bf1cee6b2ad1dfe7be7bd113e6"
+source = "git+https://git.corbet.ch/corbet-mail/cmll?rev=d187c1c0ddfac8af954892c74bebb92e9a7ad141#d187c1c0ddfac8af954892c74bebb92e9a7ad141"
 dependencies = [
  "base64",
  "httpdate",
