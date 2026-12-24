@@ -99,6 +99,9 @@ fn a_missing_object_is_created() {
 #[test]
 fn a_refused_create_fails() {
     let (result, out, _) = check(Vec::new(), true);
-    assert_eq!(result, Err("certs: not created: invalid  ".into()));
+    assert_eq!(
+        result,
+        Err("certs: not created: {\"type\":\"invalid\"}".into())
+    );
     assert!(out.is_empty());
 }

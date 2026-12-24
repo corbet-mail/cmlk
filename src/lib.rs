@@ -28,65 +28,13 @@ pub fn sans(list: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// A value as the earlier program printed it: text as it is, anything else in Python's notation.
-fn shown(value: Option<&Value>, absent: &str) -> String {
-    match value {
-        None => absent.to_owned(),
-        Some(Value::String(s)) => s.clone(),
-        Some(other) => repr(other),
-    }
-}
-
-fn quoted(s: &str) -> String {
-    let q = if s.contains('\'') && !s.contains('"') {
-        '"'
-    } else {
-        '\''
-    };
-    let mut out = String::from(q);
-    for c in s.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if c == q => {
-                out.push('\\');
-                out.push(c);
-            }
-            c => out.push(c),
-        }
-    }
-    out.push(q);
-    out
-}
-
-fn repr(value: &Value) -> String {
-    match value {
-        Value::Null => "None".into(),
-        Value::Bool(true) => "True".into(),
-        Value::Bool(false) => "False".into(),
-        Value::Number(n) => n.to_string(),
-        Value::String(s) => quoted(s),
-        Value::Array(a) => format!("[{}]", a.iter().map(repr).collect::<Vec<_>>().join(", ")),
-        Value::Object(o) => format!(
-            "{{{}}}",
-            o.iter()
-                .map(|(k, v)| format!("{}: {}", quoted(k), repr(v)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-    }
-}
-
 fn action(jmap: &mut dyn Jmap, id: &str, name: &str) -> Result<(), String> {
     let res = jmap.call(
         "x:Action/set",
         json!({ "create": { id: { "@type": name } } }),
     )?;
     if res["created"].get(id).is_none() {
-        let kind = shown(res["notCreated"][id].get("type"), "None");
-        return Err(format!("certs: {name} refused: {kind}"));
+        return Err(format!("certs: {name} refused: {}", res["notCreated"][id]));
     }
     Ok(())
 }
@@ -134,12 +82,9 @@ pub fn run(
             } } }),
         )?;
         if res["created"].get("internal").is_none() {
-            let err = &res["notCreated"]["internal"];
             return Err(format!(
-                "certs: not created: {} {} {}",
-                shown(err.get("type"), "None"),
-                shown(err.get("description"), ""),
-                shown(err.get("properties"), ""),
+                "certs: not created: {}",
+                res["notCreated"]["internal"]
             ));
         }
         reload_settings(jmap)?;
@@ -153,7 +98,7 @@ pub fn run(
     if have != *want_sans {
         reload_settings(jmap)?;
         reload_tls(jmap)?;
-        let have: Vec<String> = have.iter().map(|s| quoted(s)).collect();
+        let have: Vec<String> = have.iter().map(|s| format!("'{s}'")).collect();
         return say(
             out,
             format!("certs: reloaded (SANs were [{}])", have.join(", ")),
