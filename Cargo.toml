@@ -1,0 +1,21 @@
+[package]
+name = "cmlk"
+version = "0.1.0"
+edition = "2024"
+description = "The mail keys and certificates family: declares the certificate objects of a Stalwart mail server"
+license = "LGPL-3.0-or-later"
+repository = "https://git.corbet.ch/corbet-mail/cmlk"
+readme = "README.md"
+
+[[bin]]
+name = "cmlk-certs-apply"
+path = "src/main.rs"
+
+[dependencies]
+cmll = { git = "https://git.corbet.ch/corbet-mail/cmll", rev = "d689d9a4a6001cb55fb15bd3d9802d18b44d341a" }
+serde_json = "1"
+x509-parser = "0.18"
+
+[profile.release]
+lto = true
+strip = true
