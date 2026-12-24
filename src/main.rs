@@ -8,11 +8,11 @@
 
 #![forbid(unsafe_code)]
 
-use cmlk::{FILES, Jmap, Settings, run, sans};
+use cmlk::{Jmap, run, sans};
 use cmll::{Call, Client, Login, Secret};
 use serde_json::Value;
 use std::process::ExitCode;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 struct Live(Client);
 
@@ -63,17 +63,8 @@ fn apply() -> Result<(), String> {
     if admin.is_empty() {
         return Err("certs: a credential is empty".into());
     }
-    let settings = Settings {
-        want_sans,
-        files: FILES.iter().map(Into::into).collect(),
-    };
     let mut server = Live(connect(&url, &admin)?);
-    run(
-        &mut server,
-        &settings,
-        SystemTime::now(),
-        &mut std::io::stdout(),
-    )
+    run(&mut server, &want_sans, &mut std::io::stdout())
 }
 
 fn main() -> ExitCode {

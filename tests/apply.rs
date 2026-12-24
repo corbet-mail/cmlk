@@ -3,9 +3,8 @@
 
 //! The decisions against a stub of the server's answers (invented names).
 
-use cmlk::{CRT, Jmap, Settings, run, sans};
+use cmlk::{CRT, Jmap, run, sans};
 use serde_json::{Value, json};
-use std::time::SystemTime;
 
 struct Stub {
     certificates: Vec<Value>,
@@ -46,17 +45,14 @@ fn check(
     certificates: Vec<Value>,
     refuse_create: bool,
 ) -> (Result<(), String>, String, Vec<String>) {
-    let settings = Settings {
-        want_sans: sans("a.example.invalid, b.example.invalid,,"),
-        files: Vec::new(),
-    };
+    let want = sans("a.example.invalid, b.example.invalid,,");
     let mut stub = Stub {
         certificates,
         refuse_create,
         log: Vec::new(),
     };
     let mut out = Vec::new();
-    let result = run(&mut stub, &settings, SystemTime::now(), &mut out);
+    let result = run(&mut stub, &want, &mut out);
     (result, String::from_utf8(out).unwrap(), stub.log)
 }
 
@@ -73,7 +69,14 @@ fn a_matching_object_is_left_alone() {
     );
     assert_eq!(result, Ok(()));
     assert_eq!(out, "certs: unchanged\n");
-    assert_eq!(log, ["x:Certificate/query", "x:Certificate/get"]);
+    assert_eq!(
+        log,
+        [
+            "x:Certificate/query",
+            "x:Certificate/get",
+            "ReloadTlsCertificates"
+        ]
+    );
 }
 
 #[test]

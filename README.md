@@ -8,7 +8,7 @@ The mail keys and certificates family, deployed through nixmail. The program is 
 
 ## `cmlk-certs-apply`
 
-Declares the internal certificate object of a Stalwart 1.0 server (it keeps certificates in its database, registry type `x:Certificate`). The program looks only for the object whose certificate file is `/tls-internal/tls.crt`, creates it when missing (key `/tls-internal/tls.key`), and runs ReloadSettings and ReloadTlsCertificates after a change; a certificate file renewed in the last 30 minutes (`/tls-internal/tls.crt`, `/tls-imap/tls.crt` mounted into the job) also triggers a TLS reload. A public certificate object is never touched. Prints `certs: unchanged`, `certs: created` or `certs: reloaded`, never a secret; exit 1 on any error.
+Declares the internal certificate object of a Stalwart 1.0 server (it keeps certificates in its database, registry type `x:Certificate`). The program looks only for the object whose certificate file is `/tls-internal/tls.crt`, creates it when missing (key `/tls-internal/tls.key`). ReloadSettings follows a create or other names than declared; ReloadTlsCertificates ends every run, so a renewed certificate file or a reload refused before is picked up. The job reads no certificate file and needs no mount of one. A public certificate object is never touched. Prints `certs: unchanged`, `certs: created` or `certs: reloaded`, never a secret; exit 1 on any error.
 
 | Variable | Meaning |
 |---|---|
@@ -18,8 +18,6 @@ Declares the internal certificate object of a Stalwart 1.0 server (it keeps cert
 | `CERT_SANS` | comma separated DNS names the internal certificate must carry, no default |
 
 The Rust program signs in at `/.well-known/jmap` of `STALWART_URL` and keeps every request on that address, whatever public name the session states. An empty `STALWART_CA` means the system's certificate authorities. Plain `http` is accepted only for a loopback address. The wording of connection and TLS errors differs from the Python program's tracebacks.
-
-A reload the server refuses after the object was created is not retried by the next run, which finds the object and reports `certs: unchanged`; restart the server or run the reload by hand.
 
 ## Build, test, release
 

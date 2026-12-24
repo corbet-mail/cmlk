@@ -3,31 +3,20 @@
 
 //! Declares the internal certificate object of a Stalwart server (registry type `x:Certificate`). The public
 //! certificate object is never read for change, updated or deleted: only the object whose certificate file is
-//! [`CRT`] is looked for, created when missing, and followed by ReloadSettings and ReloadTlsCertificates.
+//! [`CRT`] is looked for and created when missing. ReloadSettings follows a create or other names than declared;
+//! ReloadTlsCertificates ends every run, so a renewed certificate file and a reload refused before are picked up.
 
 #![forbid(unsafe_code)]
 
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const CRT: &str = "/tls-internal/tls.crt";
 pub const KEY: &str = "/tls-internal/tls.key";
-/// The two certificates mounted into the job, read only to date a renewal.
-pub const FILES: [&str; 2] = [CRT, "/tls-imap/tls.crt"];
-/// A certificate issued this recently is a renewal the server may not have been told about yet.
-const FRESH: Duration = Duration::from_secs(30 * 60);
-
 /// One method call on the server; a refused call is an error.
 pub trait Jmap {
     fn call(&mut self, method: &str, args: Value) -> Result<Value, String>;
-}
-
-pub struct Settings {
-    pub want_sans: BTreeSet<String>,
-    pub files: Vec<PathBuf>,
 }
 
 /// The names of `CERT_SANS` (comma separated).
@@ -111,21 +100,6 @@ fn reload_tls(jmap: &mut dyn Jmap) -> Result<(), String> {
     action(jmap, "t", "ReloadTlsCertificates")
 }
 
-fn not_before(file: &Path) -> Option<i64> {
-    let bytes = std::fs::read(file).ok()?;
-    let (_, pem) = x509_parser::pem::parse_x509_pem(&bytes).ok()?;
-    let certificate = pem.parse_x509().ok()?;
-    Some(certificate.validity().not_before.timestamp())
-}
-
-fn renewed_recently(files: &[PathBuf], now: SystemTime) -> Option<&Path> {
-    let now = now.duration_since(UNIX_EPOCH).ok()?.as_secs_f64();
-    files
-        .iter()
-        .find(|f| not_before(f).is_some_and(|nb| now - (nb as f64) < FRESH.as_secs_f64()))
-        .map(PathBuf::as_path)
-}
-
 fn list<'a>(answer: &'a Value, key: &str, method: &str) -> Result<&'a Vec<Value>, String> {
     answer[key]
         .as_array()
@@ -134,8 +108,7 @@ fn list<'a>(answer: &'a Value, key: &str, method: &str) -> Result<&'a Vec<Value>
 
 pub fn run(
     jmap: &mut dyn Jmap,
-    settings: &Settings,
-    now: SystemTime,
+    want_sans: &BTreeSet<String>,
     out: &mut dyn Write,
 ) -> Result<(), String> {
     let say = |out: &mut dyn Write, line: String| {
@@ -177,18 +150,7 @@ pub fn run(
         .as_object()
         .map(|o| o.keys().cloned().collect())
         .unwrap_or_default();
-    if let Some(fresh) = renewed_recently(&settings.files, now) {
-        // The files under the objects changed (the Secret volumes update in place): the listeners re-read them.
-        reload_tls(jmap)?;
-        return say(
-            out,
-            format!(
-                "certs: reloaded the TLS certificates (renewal of {} in the last 30 minutes)",
-                fresh.display()
-            ),
-        );
-    }
-    if have != settings.want_sans {
+    if have != *want_sans {
         reload_settings(jmap)?;
         reload_tls(jmap)?;
         let have: Vec<String> = have.iter().map(|s| quoted(s)).collect();
@@ -197,5 +159,6 @@ pub fn run(
             format!("certs: reloaded (SANs were [{}])", have.join(", ")),
         );
     }
+    reload_tls(jmap)?;
     say(out, "certs: unchanged".into())
 }
