@@ -69,14 +69,7 @@ fn a_matching_object_is_left_alone() {
     );
     assert_eq!(result, Ok(()));
     assert_eq!(out, "certs: unchanged\n");
-    assert_eq!(
-        log,
-        [
-            "x:Certificate/query",
-            "x:Certificate/get",
-            "ReloadTlsCertificates"
-        ]
-    );
+    assert_eq!(log, ["x:Certificate/query", "x:Certificate/get"]);
 }
 
 #[test]

@@ -107,12 +107,10 @@ def case(name, certs, expect_code=0, expect=None, label="old", env=None, drop=()
         results[which] = (out, logs)
     (py, py_log), (rs, rs_log) = results["python"], results["rust"]
     problems = []
-    # Intended differences: the Rust program ends every run with the TLS reload, so it dates no certificate file.
+    # Intended difference: the Rust program dates no certificate file, so it does not reload TLS after a renewal.
+    renewals = [o.startswith("certs: reloaded the TLS certificates") for _, o, _ in py]
     py = [(c, "certs: unchanged\n" if o.startswith("certs: reloaded the TLS certificates") else o, e) for c, o, e in py]
-    py_log = [list(log) for log in py_log]
-    for i, (theirs, ours) in enumerate(zip(py_log, rs_log)):
-        if py[i][0] == 0 and not any(reloads_tls(q) for q in theirs) and ours and reloads_tls(ours[-1]):
-            theirs.append(ours[-1])
+    py_log = [log[:-1] if renewal and reloads_tls(log[-1]) else log for log, renewal in zip(py_log, renewals)]
     for i, ((pc, po, pe), (rc, ro, re)) in enumerate(zip(py, rs)):
         if pc != rc:
             problems.append(f"run {i}: exit {pc} python, {rc} rust: {pe!r} {re!r}")
@@ -150,9 +148,9 @@ case("fresh certificate, no object yet: created", [], label="internal-fresh", ex
 case("create refused", [], refuse=("create",), expect_code=1, expect="certs: not created: invalidProperties no such file ['certificate', 'privateKey']")
 case("create refused without details", [], refuse=("create-bare",), expect_code=1, expect="certs: not created: None")
 case("ReloadSettings refused", [], refuse=("ReloadSettings",), expect_code=1, expect="certs: ReloadSettings refused: serverFail")
-case("ReloadTlsCertificates refused", [MATCH], label="both-fresh", refuse=("ReloadTlsCertificates",), expect_code=1, expect="certs: ReloadTlsCertificates refused: serverFail")
-# A refused reload of a new object is made up for by the next run, which finds the object and reloads TLS again.
-case("reload refused after a create: the next run reloads", [], refuse=("once",), runs=2, expect="certs: unchanged")
+case("ReloadTlsCertificates refused", [dict(MATCH, subjectAlternativeNames={})], refuse=("ReloadTlsCertificates",), expect_code=1, expect="certs: ReloadTlsCertificates refused: serverFail")
+# A refused reload of a new object fails that run; the next one finds the object. The server reads it when it restarts.
+case("reload refused after a create: the next run finds the object", [], refuse=("once",), runs=2, expect="certs: unchanged")
 for method in ("x:Certificate/query", "x:Certificate/get", "x:Certificate/set", "x:Action/set"):
     certs = [] if method in ("x:Certificate/set", "x:Action/set") else [MATCH]
     case(f"method error on {method}", certs, error=(method,), expect_code=1, expect=f"certs: {method} failed: forbidden not allowed here")

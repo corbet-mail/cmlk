@@ -8,7 +8,7 @@ The mail keys and certificates family, deployed through nixmail. The program is 
 
 ## `cmlk-certs-apply`
 
-Declares the internal certificate object of a Stalwart 1.0 server (it keeps certificates in its database, registry type `x:Certificate`). The program looks only for the object whose certificate file is `/tls-internal/tls.crt`, creates it when missing (key `/tls-internal/tls.key`). ReloadSettings follows a create or other names than declared; ReloadTlsCertificates ends every run, so a renewed certificate file or a reload refused before is picked up. The job reads no certificate file and needs no mount of one. A public certificate object is never touched. Prints `certs: unchanged`, `certs: created` or `certs: reloaded`, never a secret; exit 1 on any error.
+Declares the internal certificate object of a Stalwart 1.0 server (it keeps certificates in its database, registry type `x:Certificate`). The program looks only for the object whose certificate file is `/tls-internal/tls.crt`, creates it when missing (key `/tls-internal/tls.key`). ReloadSettings and ReloadTlsCertificates follow a create or other names than declared, and only then: on a reload the server drops a certificate it serves when the file under it is broken, expired or gone. A renewed certificate file is read when the server restarts, so the deployment has to restart it after a renewal, and also when a reload was refused after a create. The job reads no certificate file and needs no mount of one. A public certificate object is never touched. Prints `certs: unchanged`, `certs: created` or `certs: reloaded`, never a secret; exit 1 on any error.
 
 | Variable | Meaning |
 |---|---|

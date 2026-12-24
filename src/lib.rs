@@ -3,8 +3,8 @@
 
 //! Declares the internal certificate object of a Stalwart server (registry type `x:Certificate`). The public
 //! certificate object is never read for change, updated or deleted: only the object whose certificate file is
-//! [`CRT`] is looked for and created when missing. ReloadSettings follows a create or other names than declared;
-//! ReloadTlsCertificates ends every run, so a renewed certificate file and a reload refused before are picked up.
+//! [`CRT`] is looked for and created when missing. ReloadSettings and ReloadTlsCertificates follow a create or other
+//! names than declared. A renewed certificate file is read when the server restarts, which is the deployment's work.
 
 #![forbid(unsafe_code)]
 
@@ -104,6 +104,6 @@ pub fn run(
             format!("certs: reloaded (SANs were [{}])", have.join(", ")),
         );
     }
-    reload_tls(jmap)?;
+    // No reload here: the server drops a certificate it serves when the file under it has become unusable.
     say(out, "certs: unchanged".into())
 }
