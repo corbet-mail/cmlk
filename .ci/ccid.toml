@@ -14,6 +14,9 @@ mode = "native"
 kind = "nix"
 mode = "eval"
 
+# A native toolchain and cmake for the checks and the release: the TLS library builds with them.
+[check_shell]
+
 # The Rust programs: formatting, Clippy with warnings denied and the tests.
 [checks.rust]
 kind = "cargo"
