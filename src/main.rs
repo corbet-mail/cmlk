@@ -6,6 +6,8 @@
 //! Environment: `STALWART_URL`, `CERT_SANS`, `STALWART_RECOVERY_ADMIN` (`user:password`), `STALWART_CA`
 //! (default `/ca/ca.crt`). Exit code 1 on any error.
 
+#![forbid(unsafe_code)]
+
 use cmlk::{FILES, Jmap, Settings, run, sans};
 use cmll::{Call, Client, Login, Secret};
 use serde_json::Value;

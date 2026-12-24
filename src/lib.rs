@@ -5,6 +5,8 @@
 //! certificate object is never read for change, updated or deleted: only the object whose certificate file is
 //! [`CRT`] is looked for, created when missing, and followed by ReloadSettings and ReloadTlsCertificates.
 
+#![forbid(unsafe_code)]
+
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::io::Write;
