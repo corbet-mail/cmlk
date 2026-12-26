@@ -12,7 +12,7 @@ name = "cmlk-certs-apply"
 path = "src/main.rs"
 
 [dependencies]
-cmll = { git = "https://git.corbet.ch/corbet-mail/cmll", rev = "d187c1c0ddfac8af954892c74bebb92e9a7ad141" }
+cmll = { git = "https://git.corbet.ch/corbet-mail/cmll", rev = "ad75107373e47b2e463178d2d35b1369cf468a59" }
 serde_json = "1"
 
 [profile.release]
