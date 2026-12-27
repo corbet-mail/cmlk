@@ -21,15 +21,15 @@
             nativeBuildInputs = [ pkgs.python3 ];
             meta = {
               description = "The mail keys and certificates family: the certificate objects of the mail server.";
-              license = lib.licenses.lgpl3Plus;
+              license = lib.licenses.lgpl3Only;
               mainProgram = "cmlk-certs-apply";
             };
           }
           ''
             install -Dm755 ${./tools}/cmlk-certs-apply $out/bin/cmlk-certs-apply
             patchShebangs $out/bin
-            install -Dm644 ${./COPYING} $out/share/licenses/cmlk/COPYING
-            install -Dm644 ${./COPYING.LESSER} $out/share/licenses/cmlk/COPYING.LESSER
+            install -Dm644 ${./LICENSE} $out/share/licenses/cmlk/LICENSE
+            cp -r ${./LICENSES} $out/share/licenses/cmlk/LICENSES
           '';
     in
     {

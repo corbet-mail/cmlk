@@ -27,4 +27,4 @@ Until the Python program leaves: `tests/certs-apply.test.py` (flake check `tool-
 
 ## License
 
-LGPL-3.0-or-later (`COPYING.LESSER`, `COPYING`).
+`LGPL-3.0-only WITH LGPL-3.0-linking-exception`; see `LICENSE`.

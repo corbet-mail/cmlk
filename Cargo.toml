@@ -3,7 +3,7 @@ name = "cmlk"
 version = "0.2.0"
 edition = "2024"
 description = "The mail keys and certificates family: declares the certificate objects of a Stalwart mail server"
-license = "LGPL-3.0-or-later"
+license = "LGPL-3.0-only WITH LGPL-3.0-linking-exception"
 repository = "https://git.corbet.ch/corbet-mail/cmlk"
 readme = "README.md"
 
